@@ -33,6 +33,7 @@ for (const item of posts) {
   if (!item.startsWith("https://x.com/") || parts[parts.length - 2] !== "status") {
     fail(`bad post address ${item}`);
   }
+  if (!/^[A-Za-z0-9_]{1,15}$/.test(handle)) fail(`bad handle ${handle}`);
   if (!/^\d+$/.test(id)) fail(`bad status id ${id}`);
   if (seen.has(id)) fail(`repeated status ${id}`);
   seen.add(id);
