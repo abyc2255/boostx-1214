@@ -42,4 +42,11 @@ if (handles.size !== 1) fail("posts span multiple accounts");
 
 mkdirSync(targetDir, { recursive: true });
 writeFileSync(join(targetDir, "POSTS.json"), JSON.stringify({ posts }, null, 2) + "\n");
-console.log(`boostx-1214: ${posts.length} quotes handed over`);
+const summary = {
+  competition: "boost-x-daily-20261214-2000",
+  account: [...handles][0],
+  quoteCount: posts.length,
+  statusIds: [...seen].sort(),
+};
+writeFileSync(join(targetDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
+console.log(`boostx-1214: ${posts.length} quotes by @${summary.account} handed over`);
