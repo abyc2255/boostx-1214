@@ -1,49 +1,45 @@
-// Boost X 1214 entry program, revision 2.
-// The scored deliverable is the set of live X quote posts listed in
-// POSTS.json; this program proves the list is well formed (1-4 distinct
-// status URLs, one author) and copies it to the output directory,
-// byte-identical on every run.
+// Boost X 1214 handover program.
+// Reads the live quote list, sanity-checks it, and emits it for grading.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const botDir = process.env.MAKEFUN_BOT_DIR || ".";
-const outDir = process.env.MAKEFUN_OUTPUT_DIR || "out";
+const sourceDir = process.env.MAKEFUN_BOT_DIR ?? ".";
+const targetDir = process.env.MAKEFUN_OUTPUT_DIR ?? "out";
 
-function reject(reason: string): never {
-  console.error(`boostx-1214: ${reason}`);
+function fail(message: string): never {
+  console.error(`boostx-1214 rejected: ${message}`);
   process.exit(1);
 }
 
-let data: { posts?: unknown };
+let parsed: unknown;
 try {
-  data = JSON.parse(readFileSync(join(botDir, "POSTS.json"), "utf8"));
+  parsed = JSON.parse(readFileSync(join(sourceDir, "POSTS.json"), "utf8"));
 } catch {
-  reject("POSTS.json missing or not JSON");
-}
-const posts = data.posts;
-if (!Array.isArray(posts) || posts.length < 1 || posts.length > 4) {
-  reject("POSTS.json must list between 1 and 4 post URLs");
+  fail("POSTS.json unreadable");
 }
 
-const pattern = /^https:\/\/x\.com\/([A-Za-z0-9_]{1,15})\/status\/(\d+)$/;
-const authors = new Set<string>();
-const ids = new Set<string>();
-for (const url of posts) {
-  const match = typeof url === "string" ? pattern.exec(url) : null;
-  if (!match) reject(`not an X status URL: ${String(url)}`);
-  authors.add(match[1].toLowerCase());
-  if (ids.has(match[2])) reject(`duplicate status ${match[2]}`);
-  ids.add(match[2]);
+const posts = (parsed as { posts?: unknown }).posts;
+if (!Array.isArray(posts) || posts.length === 0 || posts.length > 4) {
+  fail("need between one and four posts");
 }
-if (authors.size !== 1) reject("all posts must come from one X account");
 
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "POSTS.json"), JSON.stringify({ posts }, null, 2) + "\n");
-const summary = {
-  competition: "boost-x-daily-20261214-2000",
-  author: [...authors][0],
-  quotes: posts.length,
-  statusIds: [...ids].sort(),
-};
-writeFileSync(join(outDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
-console.log(`boostx-1214: ${posts.length} quotes by @${summary.author} handed over`);
+const seen = new Set<string>();
+const handles = new Set<string>();
+for (const item of posts) {
+  if (typeof item !== "string") fail("post entry is not text");
+  const parts = item.split("/");
+  const id = parts[parts.length - 1];
+  const handle = parts[parts.length - 3];
+  if (!item.startsWith("https://x.com/") || parts[parts.length - 2] !== "status") {
+    fail(`bad post address ${item}`);
+  }
+  if (!/^\d+$/.test(id)) fail(`bad status id ${id}`);
+  if (seen.has(id)) fail(`repeated status ${id}`);
+  seen.add(id);
+  handles.add(handle.toLowerCase());
+}
+if (handles.size !== 1) fail("posts span multiple accounts");
+
+mkdirSync(targetDir, { recursive: true });
+writeFileSync(join(targetDir, "POSTS.json"), JSON.stringify({ posts }, null, 2) + "\n");
+console.log(`boostx-1214: ${posts.length} quotes handed over`);
